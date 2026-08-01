@@ -48,7 +48,7 @@ jobs:
           # Добавлен KexAlgorithms=curve25519-sha256 для отключения sntrup761x25519-sha512@openssh.com
           # (Новый Post-Quantum алгоритм в OpenSSH 9.x генерирует огромные пакеты, которые дропаются NAT/Фаерволами)
           # ssh -T -o StrictHostKeyChecking=accept-new -o KexAlgorithms=curve25519-sha256,curve25519-sha256@libssh.org -i ~/.ssh/id_ed25519 -p ${{ secrets.SSH_PORT }} voron@${{ secrets.SERVER_HOST }} << 'EOF'
-          ssh voron@${{ secrets.SERVER_HOST }} -i ${{secrets.SSH_PRIVATE_KEY}} << 'EOF'
+          ssh voron@${{ secrets.SERVER_HOST }} -i ~/.ssh/id_ed25519 << 'EOF'
             set -e
 
             cd ~/ya_bot
