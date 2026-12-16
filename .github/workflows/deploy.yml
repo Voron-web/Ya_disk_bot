@@ -29,21 +29,25 @@ jobs:
       - name: Setup SSH key
         run: |
           mkdir -p ~/.ssh
-          echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/id_ed25519
+          echo "${{ secrets.SSH_PRIVATE_KEY }}" | tr -d '\r' > ~/.ssh/id_ed25519
           chmod 600 ~/.ssh/id_ed25519
-
-      - name: Port Knocking
-        run: |
-          sudo apt-get update && sudo apt-get install -y knockd
-          knock ${{ secrets.SERVER_HOST }} ${{ secrets.KNOCK_SEQUENCE }} -d 1000
-
-      - name: Add server to known hosts
-        run: |
-          ssh-keyscan -p ${{ secrets.SSH_PORT }} -H ${{ secrets.SERVER_HOST }} >> ~/.ssh/known_hosts
+          # Проверяем что ключ записался корректно
+          echo "Key size: $(wc -c < ~/.ssh/id_ed25519) bytes"
+          head -1 ~/.ssh/id_ed25519 | grep -q 'BEGIN' && echo 'Key header: OK' || echo 'Key header: MISSING'
+          tail -1 ~/.ssh/id_ed25519 | grep -q 'END' || tail -2 ~/.ssh/id_ed25519 | head -1 | grep -q 'END' && echo 'Key footer: OK' || echo 'Key footer: MISSING'
 
       - name: Deploy to server
         run: |
-          ssh -i ~/.ssh/id_ed25519 -p ${{ secrets.SSH_PORT }} git@${{ secrets.SERVER_HOST }} << 'EOF'
+          # Port knocking через nc
+          for port in ${{ secrets.KNOCK_SEQUENCE }}; do
+            nc -z -w1 ${{ secrets.SERVER_HOST }} $port 2>/dev/null || true
+          done
+          sleep 1
+
+          # Деплоим СРАЗУ
+          # Добавлен KexAlgorithms=curve25519-sha256 для отключения sntrup761x25519-sha512@openssh.com
+          # (Новый Post-Quantum алгоритм в OpenSSH 9.x генерирует огромные пакеты, которые дропаются NAT/Фаерволами)
+          ssh -T -o StrictHostKeyChecking=accept-new -o KexAlgorithms=curve25519-sha256,curve25519-sha256@libssh.org -i ~/.ssh/id_ed25519 -p ${{ secrets.SSH_PORT }} voron@${{ secrets.SERVER_HOST }} << 'EOF'
             set -e
 
             cd ~/ya_bot
@@ -57,11 +61,15 @@ jobs:
             docker pull ${{ secrets.DOCKERHUB_USERNAME }}/ya_bot:latest
 
             # Запускаем новый контейнер
+            # postgres-net — общая сеть с контейнером Postgres (создана заранее на сервере).
+            # В DATABASE_URL хост — имя контейнера Postgres, порт 5432.
             docker run -d \
+              --network postgres-net \
               -v ./error.log:/app/error.log \
-              -v ./data.json:/app/data.json \
               -v ./.env:/app/.env.production \
               -e NODE_ENV=production \
+              --memory=2500m \
+              --cpus=2 \
               --log-opt max-size=50m \
               --log-opt max-file=3 \
               --name ya_bot \
