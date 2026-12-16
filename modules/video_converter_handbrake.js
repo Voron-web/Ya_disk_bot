@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
 import hbjs from "handbrake-js";
-import { downloadFile } from "./services.js";
+import { downloadFile } from "../utils/utils.ts";
 
 export async function convertInvalidVideo(link) {
 	const filePath = await downloadFile(link);

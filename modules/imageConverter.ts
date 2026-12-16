@@ -1,26 +1,34 @@
 import sharp from "sharp";
-import { downloadFile } from "./services.js";
+import { downloadFile } from "../utils/utils.js";
 import fs from "fs";
 import path from "path";
 import convert from "heic-convert";
 
-export async function convertInvalidImage(link) {
+/* Функция обработки невалидных изображений.
+ * Скачивает файл и конвертирует в валидный формат и размер.
+ * Возвращает
+ * */
+
+export async function convertInvalidImage(link: string) {
 	let filePath = await downloadFile(link);
 	const fileName = path.basename(link, path.extname(link));
-
+	if (!filePath) {
+		return null;
+	}
+	// Предварительное конвертирование HEIC формата
 	if (/.heic$/i.test(filePath)) {
 		const buffer = fs.readFileSync(filePath);
 		filePath = await convertHeic(buffer, fileName);
 	}
+	// Передаем файл конвертеру
 	const convertedFilePath = await convertToJpeg(filePath);
-	console.log(convertedFilePath);
+	// console.log(convertedFilePath);
 
-	return convertedFilePath;
-
-	// TODO: add HEIC format converter
+	return convertedFilePath ? convertedFilePath : null;
 }
 
-async function convertToJpeg(inputPath, outputDir = "./downloads/converted") {
+/* Функция обработки файла*/
+async function convertToJpeg(inputPath: string, outputDir = "./downloads/converted") {
 	if (!fs.existsSync(outputDir)) {
 		fs.mkdirSync(outputDir, { recursive: true });
 	}
@@ -34,6 +42,7 @@ async function convertToJpeg(inputPath, outputDir = "./downloads/converted") {
 		const maxSize = 5 * 1024 * 1024; //5 mb
 		let data = await convertProcess(inputPath, quality);
 
+		// Конвертируем с понижением качества на 10% каждый цикл пока не будет меньше максимально допустимого размера
 		while (data.length > maxSize && quality > 10) {
 			quality -= 10;
 			data = await convertProcess(inputPath, quality);
@@ -46,23 +55,17 @@ async function convertToJpeg(inputPath, outputDir = "./downloads/converted") {
 	}
 }
 
-async function convertProcess(inputPath, quality) {
+async function convertProcess(inputPath: string, quality: number) {
 	const data = await sharp(inputPath)
 		.resize({ width: 1024, height: 1024, fit: "inside" })
-		.jpeg({
-			quality: quality,
-		})
+		.jpeg({ quality: quality })
 		.toBuffer();
 	return data;
 }
 
-async function convertHeic(buffer, fileName, outputPath = "./downloads") {
+async function convertHeic(buffer: Buffer, fileName: string, outputPath = "./downloads") {
 	try {
-		const outputBuffer = await convert({
-			buffer: buffer,
-			format: "JPEG",
-			quality: 1,
-		});
+		const outputBuffer = await convert({ buffer: buffer, format: "JPEG", quality: 1 });
 		const fullPath = path.join(outputPath, `${fileName}.jpg`);
 		fs.writeFileSync(fullPath, outputBuffer);
 		return fullPath;

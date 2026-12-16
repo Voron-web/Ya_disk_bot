@@ -8,16 +8,13 @@
 import axios from "axios";
 import fs from "fs";
 import path from "path";
+import winston from "winston";
 import { pipeline } from "stream/promises";
 
 // Скачивание файла по ссылке (потоком, без загрузки целого файла в память)
-export async function downloadFile(url, saveDir = "./downloads") {
+export async function downloadFile(url: string, saveDir = "./downloads") {
 	try {
-		const response = await axios({
-			method: "GET",
-			url,
-			responseType: "stream",
-		});
+		const response = await axios({ method: "GET", url, responseType: "stream" });
 
 		const mimeType = response.headers["content-type"];
 		if (!mimeType || (!mimeType.startsWith("image/") && !mimeType.startsWith("video/"))) {
@@ -44,12 +41,15 @@ export async function downloadFile(url, saveDir = "./downloads") {
 
 		return filePath;
 	} catch (error) {
-		console.error("❌ Ошибка при скачивании:", error.message);
-		throw error;
+		if (error instanceof Error) {
+			throw new Error(`❌ Ошибка при скачивании: ${error.message}`);
+		} else {
+			throw new Error(`❌ Ошибка при скачивании: ${String(error)}`);
+		}
 	}
 }
 
-// определение ночного времени во всех часовых поясах
+// Определение ночного времени в заданных часовых поясах
 export function checkTime() {
 	const dayStart = 9;
 	const dayEnd = 22;
@@ -63,3 +63,26 @@ export function checkTime() {
 		return "night";
 	}
 }
+
+//Функция очистки папки для временных файлов
+export function clearFolder(path: string): void {
+	if (fs.existsSync(path)) {
+		if (fs.readdirSync(path).length > 0) {
+			fs.rmSync(path, { recursive: true, force: true });
+		} else return;
+	}
+	fs.mkdirSync(path, { recursive: true });
+}
+
+export function getTimeStamp() {
+	const currentDate = new Date();
+	return currentDate.toString();
+}
+
+//Инициализация логгера
+const logger = winston.createLogger({
+	level: "error",
+	format: winston.format.combine(winston.format.timestamp(), winston.format.json()),
+	transports: [new winston.transports.File({ filename: "error.log", level: "error" })],
+});
+export default logger;

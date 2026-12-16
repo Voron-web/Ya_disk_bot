@@ -12,3 +12,4 @@ Dockerfile
 video_converter_handbrake.js
 .agents/
 .qwen/
+ya_db_data/
