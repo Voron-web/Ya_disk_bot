@@ -60,6 +60,11 @@ jobs:
             # Скачиваем новый образ
             docker pull ${{ secrets.DOCKERHUB_USERNAME }}/ya_bot:latest
 
+            # Если файла для -v нет, Docker создаёт на его месте каталог, и логгеру некуда писать.
+            # if, а не [ -d ] && …: из-за set -e ложная проверка остановила бы деплой.
+            if [ -d error.log ]; then rmdir error.log; fi
+            touch error.log
+
             # Запускаем новый контейнер
             # postgres-net — общая сеть с контейнером Postgres (создана заранее на сервере).
             # В DATABASE_URL хост — имя контейнера Postgres, порт 5432.
