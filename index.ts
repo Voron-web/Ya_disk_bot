@@ -14,7 +14,7 @@ dns.setDefaultResultOrder("ipv4first");
 
 const limitLastItems = 300; //Лимит количества последних файлов в запросе
 const scanInterval = 10; //Интервал сканирования в мин (def: 10)
-const awaitInterval = 2; //Интервал между проходами в мин (def: 2)
+const awaitInterval = 4; //Интервал между проходами в мин (def: 4). При 2 мин паузы в загрузке с телефона (~2,5 мин) делили отправку на части
 let cycleIsFinished = true; //Флаг завершения цикла
 
 // Инициализация Telegram бота
